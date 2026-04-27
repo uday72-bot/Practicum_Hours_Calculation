@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Practicum Hours Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink: #1a1a2e;
+    --paper: #f5f0e8;
+    --accent: #c8553d;
+    --accent2: #4a7c59;
+    --muted: #9a9080;
+    --card: #fffdf7;
+    --border: #d4cfc5;
+    --shadow: rgba(26,26,46,0.10);
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    padding: 0;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* Subtle grid texture */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(26,26,46,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(26,26,46,0.04) 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 48px 24px 80px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* HEADER */
+  header {
+    margin-bottom: 48px;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 24px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .site-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(2rem, 5vw, 3rem);
+    line-height: 1;
+    color: var(--ink);
+  }
+
+  .site-title span {
+    color: var(--accent);
+    font-style: italic;
+  }
+
+  .total-badge {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 10px 20px;
+    border-radius: 2px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .total-badge .label {
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+
+  .total-badge .hours {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2rem;
+    line-height: 1;
+  }
+
+  /* FORM CARD */
+  .form-card {
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    padding: 32px;
+    margin-bottom: 36px;
+    box-shadow: 4px 4px 0 var(--ink);
+    transition: box-shadow 0.15s;
+  }
+
+  .form-card:focus-within {
+    box-shadow: 6px 6px 0 var(--accent);
+  }
+
+  .form-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.3rem;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .form-title::before {
+    content: '';
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    background: var(--accent);
+    border-radius: 50%;
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  @media (max-width: 560px) {
+    .form-grid { grid-template-columns: 1fr; }
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  label {
+    font-size: 0.65rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  input[type="date"],
+  input[type="time"],
+  input[type="text"] {
+    background: var(--paper);
+    border: 1.5px solid var(--border);
+    border-radius: 2px;
+    padding: 10px 12px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.9rem;
+    color: var(--ink);
+    width: 100%;
+    outline: none;
+    transition: border-color 0.15s;
+    appearance: none;
+  }
+
+  input:focus {
+    border-color: var(--accent);
+  }
+
+  .note-row {
+    margin-bottom: 20px;
+  }
+
+  .note-row input {
+    width: 100%;
+  }
+
+  .add-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 13px 28px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.85rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: background 0.15s, transform 0.1s;
+    box-shadow: 3px 3px 0 rgba(200,85,61,0.3);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .add-btn:hover { background: #b04535; transform: translateY(-1px); }
+  .add-btn:active { transform: translateY(1px); box-shadow: 1px 1px 0 rgba(200,85,61,0.3); }
+
+  .add-btn svg { width: 16px; height: 16px; }
+
+  /* ERROR */
+  .error-msg {
+    background: #fdf0ed;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    padding: 10px 14px;
+    border-radius: 2px;
+    font-size: 0.8rem;
+    margin-top: 12px;
+    display: none;
+  }
+
+  .error-msg.show { display: block; }
+
+  /* SUMMARY STRIP */
+  .summary-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+
+  @media(max-width:480px){ .summary-strip { grid-template-columns: 1fr 1fr; } }
+
+  .stat-box {
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    padding: 16px;
+    text-align: center;
+  }
+
+  .stat-box .stat-num {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.8rem;
+    color: var(--accent2);
+    line-height: 1;
+  }
+
+  .stat-box .stat-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* LOG SECTION */
+  .log-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .log-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.3rem;
+  }
+
+  .clear-btn {
+    background: none;
+    border: 1.5px solid var(--border);
+    color: var(--muted);
+    padding: 6px 14px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.15s;
+  }
+
+  .clear-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ENTRIES */
+  .entries-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .entry {
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    padding: 16px 20px;
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    align-items: center;
+    gap: 16px;
+    animation: slideIn 0.25s ease;
+    transition: border-color 0.15s;
+  }
+
+  .entry:hover { border-color: var(--accent2); }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @media(max-width:520px){
+    .entry { grid-template-columns: 1fr auto; }
+    .entry-time { display: none; }
+  }
+
+  .entry-dot {
+    width: 8px;
+    height: 8px;
+    background: var(--accent2);
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .entry-info .entry-date {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1rem;
+  }
+
+  .entry-info .entry-note {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .entry-time {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-align: right;
+    line-height: 1.6;
+  }
+
+  .entry-hours {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.4rem;
+    color: var(--accent);
+    white-space: nowrap;
+    text-align: right;
+    min-width: 60px;
+  }
+
+  .entry-hours span {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    display: block;
+    text-align: right;
+  }
+
+  .delete-btn {
+    background: none;
+    border: none;
+    color: var(--border);
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 2px;
+    transition: color 0.15s;
+    line-height: 0;
+  }
+
+  .delete-btn:hover { color: var(--accent); }
+
+  .empty-state {
+    text-align: center;
+    padding: 48px 24px;
+    color: var(--muted);
+    font-size: 0.85rem;
+    border: 1.5px dashed var(--border);
+    border-radius: 4px;
+  }
+
+  .empty-state .empty-icon {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2.5rem;
+    display: block;
+    margin-bottom: 12px;
+    opacity: 0.3;
+  }
+
+  /* PROGRESS BAR */
+  .progress-section {
+    margin-bottom: 28px;
+  }
+
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .progress-bar-bg {
+    height: 8px;
+    background: var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    border-radius: 99px;
+    transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
+    min-width: 4px;
+  }
+
+  .goal-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+
+  .goal-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.7rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .goal-input-wrap input {
+    width: 70px;
+    padding: 4px 8px;
+    font-size: 0.8rem;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div>
+      <div class="site-title">Practicum<br><span>Hours Log</span></div>
+    </div>
+    <div class="total-badge">
+      <div class="label">Total Hours</div>
+      <div class="hours" id="totalDisplay">0.00</div>
+    </div>
+  </header>
+
+  <!-- FORM -->
+  <div class="form-card">
+    <div class="form-title">Log a Session</div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Date</label>
+        <input type="date" id="dateInput">
+      </div>
+      <div class="field">
+        <label>Start Time</label>
+        <input type="time" id="startInput">
+      </div>
+      <div class="field">
+        <label>End Time</label>
+        <input type="time" id="endInput">
+      </div>
+    </div>
+    <div class="note-row field">
+      <label>Note (optional)</label>
+      <input type="text" id="noteInput" placeholder="e.g. Client observation, supervision...">
+    </div>
+    <button class="add-btn" onclick="addEntry()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Add Session
+    </button>
+    <div class="error-msg" id="errorMsg"></div>
+  </div>
+
+  <!-- GOAL / PROGRESS -->
+  <div class="progress-section">
+    <div class="goal-row">
+      <div class="goal-input-wrap">
+        <label for="goalInput" style="margin:0">Goal:</label>
+        <input type="number" id="goalInput" min="1" max="9999" placeholder="500" oninput="saveGoal(); updateUI()">
+        <span>hrs</span>
+      </div>
+    </div>
+    <div class="progress-label">
+      <span>Progress toward goal</span>
+      <span id="progressPct">0%</span>
+    </div>
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progressFill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- SUMMARY STRIP -->
+  <div class="summary-strip">
+    <div class="stat-box">
+      <div class="stat-num" id="totalSessions">0</div>
+      <div class="stat-label">Sessions</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-num" id="avgHours">0.0</div>
+      <div class="stat-label">Avg hrs / session</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-num" id="remainHours">—</div>
+      <div class="stat-label">Hours remaining</div>
+    </div>
+  </div>
+
+  <!-- LOG -->
+  <div class="log-header">
+    <div class="log-title">Session Log</div>
+    <button class="clear-btn" onclick="clearAll()">Clear All</button>
+  </div>
+
+  <div class="entries-list" id="entriesList">
+    <div class="empty-state">
+      <span class="empty-icon">◷</span>
+      No sessions logged yet.<br>Add your first session above.
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const STORAGE_KEY = 'practicum_entries';
+  const GOAL_KEY = 'practicum_goal';
+
+  let entries = [];
+
+  function load() {
+    try {
+      entries = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    } catch { entries = []; }
+    const goal = localStorage.getItem(GOAL_KEY);
+    if (goal) document.getElementById('goalInput').value = goal;
+    // default today
+    document.getElementById('dateInput').valueAsDate = new Date();
+    updateUI();
+  }
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+  }
+
+  function saveGoal() {
+    localStorage.setItem(GOAL_KEY, document.getElementById('goalInput').value);
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorMsg');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 3500);
+  }
+
+  function timeToMinutes(t) {
+    const [h, m] = t.split(':').map(Number);
+    return h * 60 + m;
+  }
+
+  function formatTime(t) {
+    const [h, m] = t.split(':').map(Number);
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const hh = h % 12 || 12;
+    return `${hh}:${String(m).padStart(2,'0')} ${ampm}`;
+  }
+
+  function formatDate(d) {
+    const [y, mo, day] = d.split('-');
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return `${months[parseInt(mo)-1]} ${parseInt(day)}, ${y}`;
+  }
+
+  function addEntry() {
+    const date = document.getElementById('dateInput').value;
+    const start = document.getElementById('startInput').value;
+    const end = document.getElementById('endInput').value;
+    const note = document.getElementById('noteInput').value.trim();
+
+    if (!date) return showError('Please select a date.');
+    if (!start) return showError('Please enter a start time.');
+    if (!end) return showError('Please enter an end time.');
+
+    const startMin = timeToMinutes(start);
+    const endMin = timeToMinutes(end);
+
+    if (endMin <= startMin) return showError('End time must be after start time.');
+
+    const minutes = endMin - startMin;
+    const hours = minutes / 60;
+
+    const entry = {
+      id: Date.now(),
+      date,
+      start,
+      end,
+      hours,
+      note
+    };
+
+    entries.unshift(entry);
+    save();
+    updateUI();
+
+    document.getElementById('startInput').value = '';
+    document.getElementById('endInput').value = '';
+    document.getElementById('noteInput').value = '';
+  }
+
+  function deleteEntry(id) {
+    entries = entries.filter(e => e.id !== id);
+    save();
+    updateUI();
+  }
+
+  function clearAll() {
+    if (entries.length === 0) return;
+    if (confirm('Delete all logged sessions?')) {
+      entries = [];
+      save();
+      updateUI();
+    }
+  }
+
+  function updateUI() {
+    const total = entries.reduce((sum, e) => sum + e.hours, 0);
+    const goalVal = parseFloat(document.getElementById('goalInput').value) || 0;
+
+    // Header total
+    document.getElementById('totalDisplay').textContent = total.toFixed(2);
+
+    // Stats
+    document.getElementById('totalSessions').textContent = entries.length;
+    document.getElementById('avgHours').textContent = entries.length ? (total / entries.length).toFixed(1) : '0.0';
+
+    if (goalVal > 0) {
+      const remain = Math.max(0, goalVal - total);
+      document.getElementById('remainHours').textContent = remain.toFixed(1);
+      const pct = Math.min(100, (total / goalVal) * 100);
+      document.getElementById('progressFill').style.width = pct + '%';
+      document.getElementById('progressPct').textContent = pct.toFixed(1) + '%';
+    } else {
+      document.getElementById('remainHours').textContent = '—';
+      document.getElementById('progressFill').style.width = '0%';
+      document.getElementById('progressPct').textContent = '—';
+    }
+
+    // Render entries
+    const list = document.getElementById('entriesList');
+    if (entries.length === 0) {
+      list.innerHTML = `<div class="empty-state">
+        <span class="empty-icon">◷</span>
+        No sessions logged yet.<br>Add your first session above.
+      </div>`;
+      return;
+    }
+
+    list.innerHTML = entries.map(e => `
+      <div class="entry">
+        <div class="entry-dot"></div>
+        <div class="entry-info">
+          <div class="entry-date">${formatDate(e.date)}</div>
+          ${e.note ? `<div class="entry-note">${escHtml(e.note)}</div>` : ''}
+        </div>
+        <div class="entry-time">
+          ${formatTime(e.start)}<br>→ ${formatTime(e.end)}
+        </div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <div class="entry-hours">
+            ${e.hours.toFixed(2)}
+            <span>hours</span>
+          </div>
+          <button class="delete-btn" onclick="deleteEntry(${e.id})" title="Remove">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  load();
+</script>
+</body>
+</html>
